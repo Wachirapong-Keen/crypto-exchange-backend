@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum CurrencyType {
+  FIAT
+  CRYPTO
+}
+
+enum OrderType {
+  BUY
+  SELL
+}
+
+enum OrderStatus {
+  OPEN
+  PARTIAL
+  FILLED
+  CANCELLED
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAW
+  TRANSFER
+  BUY
+  SELL
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  name         String
+  email        String        @unique
+  password     String
+  role         UserRole      @default(USER)
+  created_at   DateTime      @default(now())
+
+  wallets      Wallet[]
+  orders        Order[]
+  transactions Transaction[]
+}
+
+model Currency {
+  id        Int          @id @default(autoincrement())
+  symbol    String       @unique
+  name      String
+  type      CurrencyType
+
+  wallets      Wallet[]
+  cryptoOrders Order[]   @relation("CryptoCurrency")
+  fiatOrders   Order[]   @relation("FiatCurrency")
+}
+
+model Wallet {
+  id          Int      @id @default(autoincrement())
+  user_id     Int
+  currency_id Int
+  balance     Decimal @db.Decimal(20, 8)
+  locked_balance Decimal @db.Decimal(20,8) @default(0)
+
+  user        User     @relation(fields: [user_id], references: [id])
+  currency    Currency @relation(fields: [currency_id], references: [id])
+
+  transactions Transaction[]
+}
+
+model Order {
+  id                  Int         @id @default(autoincrement())
+  user_id             Int
+  crypto_currency_id  Int
+  fiat_currency_id    Int
+  type                OrderType
+  price               Decimal @db.Decimal(18, 2)
+  amount              Decimal @db.Decimal(20, 8)
+  remaining_amount    Decimal @db.Decimal(20, 8)
+  status              OrderStatus @default(OPEN)
+  created_at          DateTime    @default(now())
+
+  user            User     @relation(fields: [user_id], references: [id])
+  cryptoCurrency  Currency @relation("CryptoCurrency", fields: [crypto_currency_id], references: [id])
+  fiatCurrency    Currency @relation("FiatCurrency", fields: [fiat_currency_id], references: [id])
+
+  buyTrades  Trade[] @relation("BuyOrder")
+  sellTrades Trade[] @relation("SellOrder")
+}
+
+model Trade {
+  id             Int      @id @default(autoincrement())
+  buy_order_id   Int
+  sell_order_id  Int
+  buyer_id       Int
+  seller_id      Int
+  price          Decimal @db.Decimal(18, 2)
+  amount         Decimal @db.Decimal(20, 8)
+  created_at     DateTime @default(now())
+
+  buyOrder  Order @relation("BuyOrder", fields: [buy_order_id], references: [id])
+  sellOrder Order @relation("SellOrder", fields: [sell_order_id], references: [id])
+}
+
+model Transaction {
+  id               Int             @id @default(autoincrement())
+  user_id          Int
+  wallet_id        Int
+  type             TransactionType
+  amount           Decimal @db.Decimal(20, 8)
+  sender_id        Int?
+  receiver_id      Int?
+  external_address String?
+  created_at       DateTime @default(now())
+
+  user    User   @relation(fields: [user_id], references: [id])
+  wallet  Wallet @relation(fields: [wallet_id], references: [id])
+}
